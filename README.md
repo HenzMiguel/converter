@@ -1,6 +1,6 @@
-# Conversor de mídia
+# Conversor de imagens
 
-Aplicação web pequena para converter imagens e vídeos usando [FFmpeg](https://ffmpeg.org/). A interface permite escolher o formato de saída, consultar informações sobre os formatos na Wikipédia em português e baixar o arquivo convertido.
+Aplicação web pequena para converter imagens usando [FFmpeg](https://ffmpeg.org/). A interface permite escolher o formato de saída, consultar informações sobre os formatos na Wikipédia em português e baixar o arquivo convertido.
 
 **Online em [Link](https://converter.henzmiguel.dev:18443/)**.
 
@@ -53,9 +53,10 @@ docker run --rm -p 8082:8082 \
 ## Funcionalidades
 
 - Conversão de imagens: JPEG, PNG, WebP, GIF, BMP e TIFF.
-- Conversão de vídeos: MP4, AVI, MOV, MKV, WebM e FLV.
+- Apenas imagens são aceitas como entrada; vídeos são rejeitados antes de executar o FFmpeg.
 - Limite de upload de 500 MB.
 - Tempo máximo de 10 minutos por conversão.
+- O serviço em produção usa no máximo 1 vCPU e 1 GiB de memória.
 - Arquivos convertidos removidos automaticamente após 15 minutos.
 - Informações de formato carregadas da Wikipédia e armazenadas em cache durante a execução.
 
@@ -92,3 +93,12 @@ docker run --rm -p 8082:8082 \
 - O processo precisa conseguir criar e remover arquivos em `uploads/` e `output/`.
 - O FFmpeg é verificado ao iniciar, mas uma conversão falhará se ele não estiver instalado.
 - Tailwind e daisyUI são carregados por CDN no navegador; sem internet, a conversão continua disponível, mas a aparência da interface pode ser afetada.
+## Métricas e logs
+
+Prometheus coleta métricas HTTP, execuções do FFmpeg e runtime Go em um servidor
+separado, por padrão `:9090/metrics` (`METRICS_ADDR` para alterar). Essa porta deve
+ser acessível apenas em rede confiável. O Compose de produção depende da rede
+externa criada pela stack de monitoramento.
+
+Veja [monitoramento](monitoring/README.md) para instalar Prometheus e Grafana no
+servidor, acessar o dashboard por SSH e consultar os logs locais com rotação.

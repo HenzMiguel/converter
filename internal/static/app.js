@@ -26,7 +26,6 @@ document.addEventListener('DOMContentLoaded', () => {
     jpeg: ['jpeg', 'jpg'],
     tif: ['tif', 'tiff'],
     tiff: ['tiff', 'tif'],
-    m4v: ['m4v', 'mp4'],
   };
 
   const cache = new Map();
@@ -50,7 +49,7 @@ document.addEventListener('DOMContentLoaded', () => {
     link.href = info.url || '#';
   }
 
-  // Garante que a conversão nunca ocorra de um formato para ele mesmo (ex.: avi -> avi).
+  // Garante que a conversão nunca ocorra de um formato para ele mesmo (ex.: jpg -> jpg).
   function avoidSameFormat(changedSelect, otherSelect) {
     if (otherSelect.value !== changedSelect.value) {
       return false;
@@ -63,18 +62,14 @@ document.addEventListener('DOMContentLoaded', () => {
     return true;
   }
 
-  // Restringe o select de saída à categoria do arquivo enviado (imagem ou vídeo)
-  // e aplica o filtro de busca digitado, escondendo as opções que não combinam.
-  let activeCategory = null;
-
+  // Aplica o filtro de busca digitado às opções de saída.
   function applyFormatFilters() {
     const term = formatSearch.value.trim().toLowerCase();
     const visibleValues = [];
 
     Array.from(toSelect.options).forEach((option) => {
-      const matchesCategory = !activeCategory || option.dataset.category === activeCategory;
       const matchesSearch = !term || option.value.toLowerCase().includes(term);
-      const visible = matchesCategory && matchesSearch;
+      const visible = matchesSearch;
       option.hidden = !visible;
       if (visible) visibleValues.push(option.value);
     });
@@ -105,7 +100,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const file = fileInput.files[0];
     fileName.textContent = file ? file.name : 'Nenhum arquivo selecionado';
     if (!file) {
-      activeCategory = null;
       applyFormatFilters();
       return;
     }
@@ -116,9 +110,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (option) {
       fromSelect.value = option.value;
       fromSelect.dispatchEvent(new Event('change', { bubbles: true }));
-      activeCategory = option.dataset.category || null;
-    } else {
-      activeCategory = null;
     }
     applyFormatFilters();
   });

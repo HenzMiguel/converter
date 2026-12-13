@@ -54,8 +54,7 @@ type formatInfo struct {
 	Category string `json:"category"`
 }
 
-// formatMeta describes an allowed output format: its Wikipedia article and
-// whether it applies to images or videos (used to filter the format select).
+// formatMeta describes an allowed image format and its Wikipedia article.
 type formatMeta struct {
 	WikiTitle string
 	Category  string

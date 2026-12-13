@@ -1,4 +1,8 @@
 .git
+.aws
+.agents
+.codex
+monitoring/secrets
 uploads/*
 output/*
 !uploads/.gitkeep

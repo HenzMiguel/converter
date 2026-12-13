@@ -1,6 +1,8 @@
 package internal
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"embed"
 	"fmt"
@@ -31,11 +33,7 @@ var templatesFS embed.FS
 //go:embed static
 var StaticFS embed.FS
 
-// category labels used to filter the output format select on the client.
-const (
-	categoryImage = "imagem"
-	categoryVideo = "video"
-)
+const categoryImage = "imagem"
 
 // formatOption is a single entry rendered in the format <select> elements.
 type formatOption struct {
@@ -70,14 +68,40 @@ func HandleIndex(w http.ResponseWriter, r *http.Request) {
 }
 
 var allowedFormats = map[string]formatMeta{
-	// images
 	"jpg": {"JPEG", categoryImage}, "jpeg": {"JPEG", categoryImage},
 	"png": {"Portable Network Graphics", categoryImage}, "webp": {"WebP", categoryImage},
 	"gif": {"GIF", categoryImage}, "bmp": {"BMP", categoryImage}, "tiff": {"TIFF", categoryImage},
-	// videos / audio-visual
-	"mp4": {"MPEG-4", categoryVideo}, "avi": {"Audio Video Interleave", categoryVideo},
-	"mov": {"QuickTime File Format", categoryVideo}, "mkv": {"Matroska", categoryVideo},
-	"webm": {"WebM", categoryVideo}, "flv": {"Flash Video", categoryVideo},
+}
+
+// imageFormat identifies the supported still-image file signatures. Checking the
+// bytes as well as the extension keeps renamed video files away from FFmpeg.
+func imageFormat(data []byte) string {
+	switch {
+	case bytes.HasPrefix(data, []byte{0xff, 0xd8, 0xff}):
+		return "jpeg"
+	case bytes.HasPrefix(data, []byte("\x89PNG\r\n\x1a\n")):
+		return "png"
+	case bytes.HasPrefix(data, []byte("GIF87a")), bytes.HasPrefix(data, []byte("GIF89a")):
+		return "gif"
+	case bytes.HasPrefix(data, []byte("BM")):
+		return "bmp"
+	case bytes.HasPrefix(data, []byte("II*\x00")), bytes.HasPrefix(data, []byte("MM\x00*")):
+		return "tiff"
+	case len(data) >= 12 && bytes.Equal(data[:4], []byte("RIFF")) && bytes.Equal(data[8:12], []byte("WEBP")):
+		return "webp"
+	}
+	return ""
+}
+
+func imageExtensionMatches(extension, format string) bool {
+	switch extension {
+	case "jpg", "jpeg":
+		return format == "jpeg"
+	case "tif", "tiff":
+		return format == "tiff"
+	default:
+		return extension == format && format != ""
+	}
 }
 
 func HandleConvert(w http.ResponseWriter, r *http.Request) {
@@ -108,6 +132,12 @@ func HandleConvert(w http.ResponseWriter, r *http.Request) {
 	}
 
 	srcExt := strings.ToLower(filepath.Ext(header.Filename))
+	input := bufio.NewReader(file)
+	preview, _ := input.Peek(12)
+	if !imageExtensionMatches(strings.TrimPrefix(srcExt, "."), imageFormat(preview)) {
+		respondConvertError(w, http.StatusBadRequest, "envie uma imagem válida em um formato suportado")
+		return
+	}
 	inputPath := filepath.Join(uploadDir, id+srcExt)
 
 	dst, err := os.Create(inputPath)
@@ -115,7 +145,7 @@ func HandleConvert(w http.ResponseWriter, r *http.Request) {
 		respondConvertError(w, http.StatusInternalServerError, "erro ao salvar arquivo enviado")
 		return
 	}
-	if _, err := dst.ReadFrom(file); err != nil {
+	if _, err := dst.ReadFrom(input); err != nil {
 		dst.Close()
 		os.Remove(inputPath)
 		respondConvertError(w, http.StatusInternalServerError, "erro ao gravar arquivo enviado")
@@ -132,7 +162,10 @@ func HandleConvert(w http.ResponseWriter, r *http.Request) {
 
 	// -y overwrites output if it exists; input/output paths are generated server-side, not user-controlled.
 	cmd := exec.CommandContext(ctx, "ffmpeg", "-y", "-i", inputPath, outputPath)
-	if out, err := cmd.CombinedOutput(); err != nil {
+	finish := AppMetrics.observeConversion(targetFormat)
+	out, err := cmd.CombinedOutput()
+	finish(ctx, err)
+	if err != nil {
 		log.Printf("falha na conversão ffmpeg: %v\n%s", err, out)
 		respondConvertError(w, http.StatusUnprocessableEntity, "falha ao converter o arquivo; verifique se o formato de entrada é válido")
 		return

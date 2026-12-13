@@ -1,9 +1,10 @@
-// Command converter is a small web app that converts images and videos using ffmpeg.
+// Command converter is a small web app that converts images using ffmpeg.
 package main
 
 import (
 	"converter/internal"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -41,10 +42,23 @@ func main() {
 	mux.HandleFunc("GET /formatinfo", internal.HandleFormatInfo)
 	mux.Handle("GET /static/", http.FileServer(http.FS(internal.StaticFS)))
 
+	metricsAddr := os.Getenv("METRICS_ADDR")
+	if metricsAddr == "" {
+		metricsAddr = ":9090"
+	}
+	metricsListener, err := net.Listen("tcp", metricsAddr)
+	if err != nil {
+		log.Fatalf("não foi possível abrir porta de métricas: %v", err)
+	}
+	go func() {
+		log.Printf("métricas ouvindo em %s", metricsAddr)
+		log.Fatal(http.Serve(metricsListener, internal.AppMetrics.Handler()))
+	}()
+
 	addr := ":8082"
 	if v := os.Getenv("PORT"); v != "" && internal.OnlyDigits(v) {
 		addr = ":" + v
 	}
 	log.Printf("servidor ouvindo em %s", addr)
-	log.Fatal(http.ListenAndServe(addr, mux))
+	log.Fatal(http.ListenAndServe(addr, internal.AppMetrics.Instrument(mux)))
 }

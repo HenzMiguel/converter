@@ -1,11 +1,39 @@
 services:
   converter:
-    image: ghcr.io/henzmiguel/converter:latest
-    container_name: converter
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: converter-coolify:local
     restart: unless-stopped
+    cpus: 1.0
+    mem_limit: 1g
 
     ports:
-      - "8082:8082"
+      - "127.0.0.1:8082:8082"
 
     environment:
       PORT: "8082"
+      METRICS_ADDR: ":9090"
+    expose:
+      - "9090"
+    networks:
+      default:
+      monitoring:
+        aliases:
+          - converter
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8082/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  monitoring:
+    external: true
+    name: monitoring

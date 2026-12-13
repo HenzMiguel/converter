@@ -4,3 +4,9 @@ output/*
 !output/.gitkeep
 converter
 *.exe
+
+monitoring/secrets/
+
+# Personal upload artifacts, never commit
+internal/static/*.jpeg
+internal/static/SinglePostAnalytics*
