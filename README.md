@@ -98,7 +98,7 @@ docker run --rm -p 8082:8082 \
 Prometheus coleta métricas HTTP, execuções do FFmpeg e runtime Go em um servidor
 separado, por padrão `:9090/metrics` (`METRICS_ADDR` para alterar). Essa porta deve
 ser acessível apenas em rede confiável. O Compose de produção depende da rede
-externa criada pela stack de monitoramento.
+externa `monitoring`.
 
-Veja [monitoramento](monitoring/README.md) para instalar Prometheus e Grafana no
-servidor, acessar o dashboard por SSH e consultar os logs locais com rotação.
+A stack de monitoramento (Prometheus, Grafana, exporters e dashboards) vive só no
+repositório Homelab (`config/monitoring`); este repositório apenas expõe as métricas.
