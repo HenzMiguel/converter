@@ -14,8 +14,9 @@ services:
     environment:
       PORT: "8082"
       METRICS_ADDR: ":9090"
-    expose:
-      - "9090"
+    # No `expose:` here on purpose: Coolify derives the proxy upstream port
+    # from this compose file and takes the first exposed/published one. An
+    # `expose: ["9090"]` made it proxy to the metrics port instead of 8082.
     networks:
       default:
       monitoring:
